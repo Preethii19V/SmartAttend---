@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../services/auth_service.dart';
@@ -16,6 +18,7 @@ class QRScannerScreen extends StatefulWidget {
 class _QRScannerScreenState extends State<QRScannerScreen> {
   final MobileScannerController controller = MobileScannerController();
   final BleService _bleService = BleService();
+  final ImagePicker _imagePicker = ImagePicker();
   bool _isProcessing = false;
   String _processingMessage = 'Marking attendance...';
   StreamSubscription<Object?>? _scanSubscription;
@@ -100,19 +103,35 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
             bottom: 100,
             left: 0,
             right: 0,
-            child: Center(
-              child: FloatingActionButton(
-                onPressed: () async {
-                  await controller.toggleTorch();
-                  if (!mounted) return;
-                  setState(() {}); // just refresh icon
-                },
-                backgroundColor: Colors.black54,
-                child: Icon(
-                  Icons.flash_on, // optional: always show flash_on
-                  color: Colors.white,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FloatingActionButton(
+                  heroTag: 'qr_torch_fab',
+                  tooltip: 'Toggle Flash',
+                  onPressed: () async {
+                    await controller.toggleTorch();
+                    if (!mounted) return;
+                    setState(() {}); // just refresh icon
+                  },
+                  backgroundColor: Colors.black54,
+                  child: const Icon(
+                    Icons.flash_on, // optional: always show flash_on
+                    color: Colors.white,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 24),
+                FloatingActionButton(
+                  heroTag: 'qr_gallery_fab',
+                  tooltip: 'Upload QR Image',
+                  onPressed: _isProcessing ? null : _pickAndAnalyzeQRImage,
+                  backgroundColor: Theme.of(context).primaryColor,
+                  child: const Icon(
+                    Icons.photo_library,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
           if (_isProcessing)
@@ -137,6 +156,86 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _pickAndAnalyzeQRImage() async {
+    if (_isProcessing || !mounted) return;
+
+    setState(() {
+      _isProcessing = true;
+      _processingMessage = 'Opening gallery...';
+    });
+
+    try {
+      final XFile? pickedFile = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+      );
+
+      if (!mounted) return;
+      if (pickedFile == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Image selection cancelled.'),
+          ),
+        );
+        return;
+      }
+
+      setState(() => _processingMessage = 'Scanning selected image...');
+
+      final BarcodeCapture? capture = await controller.analyzeImage(
+        pickedFile.path,
+        formats: const [BarcodeFormat.qrCode],
+      );
+
+      if (!mounted) return;
+      String? decodedCode;
+      if (capture != null) {
+        for (final barcode in capture.barcodes) {
+          final value = barcode.rawValue;
+          if (value != null && value.trim().isNotEmpty) {
+            decodedCode = value;
+            break;
+          }
+        }
+      }
+
+      if (decodedCode == null) {
+        await _showErrorDialog(
+          'No QR code was found in the selected image. '
+          'Please choose a clear image containing the class QR code.',
+        );
+        return;
+      }
+
+      await _handleQRCodeScanned(decodedCode);
+    } on UnsupportedError {
+      if (!mounted) return;
+      await _showErrorDialog(
+        'Scanning QR codes from gallery images is not supported on this device/platform.',
+      );
+    } on MobileScannerBarcodeException catch (e) {
+      if (!mounted) return;
+      await _showErrorDialog(
+        'Could not decode the selected image. Please choose a valid image file.\n\n'
+        '${e.message ?? ''}'.trim(),
+      );
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      await _showErrorDialog(
+        e.message ?? 'Could not access the gallery (${e.code}).',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final message = e.toString();
+      await _showErrorDialog(
+        message.startsWith('Exception: ') ? message.substring(11) : message,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
+      }
+    }
   }
 
   Future<void> _handleQRCodeScanned(String qrCode) async {

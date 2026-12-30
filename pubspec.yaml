@@ -20,6 +20,8 @@ dependencies:
   # QR Code dependencies
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.1.2
+  image_picker: ^1.2.2
+  image_picker_android: 0.8.13+8 # Pinned for AGP 8.7.3 compatibility
 
   # Location dependencies
   geolocator: ^14.0.2
