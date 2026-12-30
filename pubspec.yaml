@@ -1,0 +1,43 @@
+name: qr_attendance_app
+description: QR Code based attendance management system
+
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Firebase dependencies
+  firebase_core: ^4.0.0
+  firebase_auth: ^6.0.0
+  cloud_firestore: ^6.0.0
+
+  # QR Code dependencies
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.1.2
+
+  # Location dependencies
+  geolocator: ^14.0.2
+
+  # BLE prototype dependencies
+  flutter_ble_peripheral: ^3.2.2
+  flutter_ble_central: ^2.0.0
+
+  # UI and utilities
+  cupertino_icons: ^1.0.2
+  intl: ^0.20.2
+  provider: ^6.1.1
+  shared_preferences: ^2.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
